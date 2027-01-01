@@ -3,149 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Be Fit — خطة تغذية متكاملة</title>
+  <title>Be Fit — خطة تغذية</title>
   <style>
-    :root {
-      --bg: #0b1110;
-      --card: #131d1b;
-      --card-2: #192623;
-      --text: #f3f7f6;
-      --muted: #9fb2ad;
-      --accent: #22c55e;
-      --accent-2: #16a34a;
-      --border: rgba(255, 255, 255, 0.1);
-      --danger: #f87171;
+    :root{--bg:#0b1110;--card:#131d1b;--card2:#192623;--tx:#f3f7f6;--mu:#9fb2ad;--ac:#22c55e;--bd:rgba(255,255,255,.12)}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{margin:0;min-height:100dvh;background:radial-gradient(circle at top,#152b23,var(--bg) 55%);color:var(--tx);font-family:system-ui,-apple-system,Tahoma,sans-serif}
+    .app{max-width:520px;margin:0 auto;min-height:100dvh;padding:18px 16px 26px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+    .top{display:flex;justify-content:space-between;align-items:center}
+    .badge{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.35);padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .bar{height:8px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;margin-top:10px}
+    .bar>i{display:block;height:100%;width:14%;background:var(--ac);transition:.25s}
+    .card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:18px}
+    h1,h2{margin:4px 0 8px;font-size:21px}
+    p{margin:0 0 14px;color:var(--mu);font-size:14px;line-height:1.6}
+    input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:12px;font-size:15px;margin-bottom:10px}
+    .opts{display:grid;gap:8px;margin-bottom:10px}
+    .opt{background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:12px;text-align:right;font-size:15px;font-weight:600}
+    .opt.on{border-color:var(--ac);background:rgba(34,197,94,.18);color:#dcfce7}
+    .box{background:var(--card2);border:1px solid var(--bd);border-radius:14px;padding:12px;font-size:14px;line-height:1.8;margin-bottom:10px}
+    .err{color:#f87171;font-size:13px;min-height:18px}
+    .row{display:flex;gap:10px}
+    button,a.wa{flex:1;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;text-align:center;text-decoration:none}
+    .next,a.wa{background:var(--ac);color:#052e16}
+    .prev{background:rgba(255,255,255,.1);color:var(--tx)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div>
+      <div class="top"><strong>Be Fit</strong><span class="badge">75 جنيه</span></div>
+      <div class="bar"><i id="prog"></i></div>
+    </div>
+    <div class="card" id="view"></div>
+    <div class="row">
+      <button class="prev" id="prev" onclick="move(-1)">السابق</button>
+      <button class="next" id="next" onclick="move(1)">التالي</button>
+    </div>
+  </div>
+  <script>
+    const WA = "201000000000";
+    const PAY = "فودافون كاش / إنستا باي: عدّل بياناتك هنا";
+    const KEY = "befit_v1";
+    const d = JSON.parse(localStorage.getItem(KEY) || "null") || {
+      s:1,name:"",gender:"",age:"",h:"",w:"",goal:"",act:"",notes:"",pay:"فودافون كاش",
+      ord:"ORD-"+Math.floor(1000+Math.random()*9000)
+    };
+    let err = "";
+    const save = () => localStorage.setItem(KEY, JSON.stringify(d));
+    const bmi = () => {
+      const h = +d.h/100, w = +d.w;
+      if(!h||!w) return null;
+      const v = +(w/(h*h)).toFixed(1);
+      return {v, t: v<18.5?"نحافة":v<25?"متوازن":v<30?"زيادة وزن":"سمنة"};
+    };
+    const set = (k,v) => { d[k]=v; err=""; save(); render(); };
+    function move(n){
+      if(n>0){
+        if(d.s===1 && !d.name.trim()) return err="اكتب اسمك.", render();
+        if(d.s===2 && !d.gender) return err="اختر النوع.", render();
+        if(d.s===3 && (+d.age<12 || +d.age>90)) return err="عمر غير صحيح.", render();
+        if(d.s===4 && !bmi()) return err="اكتب الطول والوزن.", render();
+        if(d.s===5 && (!d.goal || !d.act)) return err="اختر الهدف والنشاط.", render();
+      }
+      d.s = Math.min(7, Math.max(1, d.s+n));
+      err=""; save(); render();
     }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    const opts = (k,arr) => `<div class="opts">${arr.map(x=>`<button type="button" class="opt ${d[k]===x?"on":""}" onclick="set('${k}','${x}')">${x}</button>`).join("")}</div>`;
+    function render(){
+      document.getElementById("prog").style.width = (d.s/7*100)+"%";
+      document.getElementById("prev").disabled = d.s===1;
+      document.getElementById("next").style.display = d.s===7?"none":"block";
+      const b = bmi();
+      const pages = {
+        1:`<h1>ابدأ مع Be Fit</h1><p>خطوة سريعة لتجهيز خطتك.</p><input placeholder="الاسم" value="${d.name.replace(/"/g,"&quot;")}" oninput="d.name=this.value;save()">`,
+        2:`<h2>النوع</h2>`+opts("gender",["ذكر","أنثى"]),
+        3:`<h2>العمر</h2><input type="number" placeholder="مثال: 26" value="${d.age}" oninput="d.age=this.value;save()">`,
+        4:`<h2>الطول والوزن</h2><input type="number" placeholder="الطول (سم)" value="${d.h}" oninput="d.h=this.value;save();render()"><input type="number" placeholder="الوزن (كجم)" value="${d.w}" oninput="d.w=this.value;save();render()">${b?`<div class="box">BMI: <strong>${b.v}</strong> (${b.t})</div>`:""}`,
+        5:`<h2>الهدف والنشاط</h2>`+opts("goal",["خسارة وزن","تثبيت الوزن","زيادة عضلات"])+opts("act",["قليل","متوسط","عالي"]),
+        6:`<h2>ملاحظات الأكل</h2><textarea rows="4" placeholder="اختياري..." oninput="d.notes=this.value;save()">${d.notes}</textarea>`,
+        7:`<h2>تأكيد الطلب — 75 جنيه</h2><div class="box">كود: <strong>${d.ord}</strong><br>الاسم: ${d.name}<br>الهدف: ${d.goal} | النشاط: ${d.act}<br>${b?`BMI: ${b.v} (${b.t})<br>`:""}<span style="color:#86efac">${PAY}</span></div><select onchange="set('pay',this.value)"><option ${d.pay==="فودافون كاش"?"selected":""}>فودافون كاش</option><option ${d.pay==="إنستا باي"?"selected":""}>إنستا باي</option></select><a class="wa" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(`طلب Be Fit\nكود: ${d.ord}\nالاسم: ${d.name}\nالطول: ${d.h} | الوزن: ${d.w}\nالهدف: ${d.goal} | النشاط: ${d.act}\nالدفع: ${d.pay} (75 جنيه)`)}">إرسال على واتساب</a>`
+      };
+      document.getElementById("view").innerHTML = `<div style="color:#22c55e;font-size:12px;font-weight:700">الخطوة ${d.s} من 7</div>`+pages[d.s]+`<div class="err">${err}</div>`;
     }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100dvh;
-      background: radial-gradient(circle at top, #152b23 0%, var(--bg) 55%);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-    }
-
-    .app {
-      min-height: 100dvh;
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 18px 16px 28px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .brand-title {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-    }
-
-    .badge {
-      background: rgba(34, 197, 94, 0.15);
-      color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .progress-wrap {
-      width: 100%;
-      height: 8px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .progress-bar {
-      height: 100%;
-      width: 14%;
-      background: linear-gradient(90deg, var(--accent-2), var(--accent));
-      transition: width 0.25s ease;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 20px 18px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-    }
-
-    .step-label {
-      color: var(--accent);
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    h1, h2 {
-      margin: 0 0 8px;
-      font-size: 22px;
-      line-height: 1.35;
-    }
-
-    p.desc {
-      margin: 0 0 18px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    label {
-      font-size: 13px;
-      color: #d6e2df;
-      font-weight: 600;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 14px;
-      padding: 13px 14px;
-      font-size: 15px;
-      outline: none;
-    }
-
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
-    }
-
-    .options {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .opt-btn {
-      width: 100%;
-      text-align: right;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-
+    render();
+  </script>
+</body>
+</html>
