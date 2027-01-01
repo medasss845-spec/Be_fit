@@ -36,12 +36,12 @@
     .top { display: flex; justify-content: space-between; align-items: center; }
     .step-tag { color: var(--accent); font-size: 13px; font-weight: 700; }
     .bar { height: 8px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; margin-top: 10px; }
-    .bar > i { display: block; height: 100%; width: 14%; background: var(--accent); transition: width 0.25s ease; }
+    .bar > i { display: block; height: 100%; width: 12.5%; background: var(--accent); transition: width 0.25s ease; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     h1, h2 { margin: 4px 0 8px; font-size: 21px; }
     p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
     label { display: block; font-size: 13px; color: #cfe0da; margin-bottom: 5px; font-weight: 600; }
-    input, select, textarea {
+    input, textarea {
       width: 100%;
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -52,8 +52,8 @@
       margin-bottom: 10px;
       outline: none;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-    .opts { display: grid; gap: 8px; margin-bottom: 10px; }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    .opts { display: grid; gap: 8px; margin-bottom: 12px; }
     .opt {
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -66,7 +66,19 @@
       cursor: pointer;
     }
     .opt.on { border-color: var(--accent); background: rgba(34, 197, 94, 0.18); color: #dcfce7; }
+    .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .box { background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; font-size: 14px; line-height: 1.85; margin-bottom: 10px; }
+    .lock-box {
+      text-align: center;
+      padding: 20px 14px;
+      border-radius: 16px;
+      background: var(--card-2);
+      border: 1px dashed rgba(34, 197, 94, 0.45);
+      margin-bottom: 12px;
+    }
+    .lock-ico { font-size: 32px; margin-bottom: 8px; }
+    .loader-track { height: 10px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; margin: 12px 0 8px; }
+    .loader-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
     .err { color: var(--danger); font-size: 13px; min-height: 18px; }
     .row { display: flex; gap: 10px; }
     button, a.wa {
@@ -90,7 +102,7 @@
     <div>
       <div class="top">
         <strong>Be Fit</strong>
-        <span class="step-tag" id="step-label">الخطوة 1 من 7</span>
+        <span class="step-tag" id="step-label">الخطوة 1 من 8</span>
       </div>
       <div class="bar"><i id="prog"></i></div>
     </div>
@@ -104,7 +116,8 @@
   <script>
     const WA_NUMBER = "201069067905";
     const PAY_INFO = "فودافون كاش / إنستا باي: 01069067905";
-    const STORAGE_KEY = "befit_state_v3";
+    const STORAGE_KEY = "befit_state_v4";
+    const TOTAL_STEPS = 8;
 
     const initialState = {
       step: 1,
@@ -116,8 +129,12 @@
       targetWeight: "",
       goal: "",
       activity: "",
+      diet: "",
+      conditions: [],
       notes: "",
+      planReady: false,
       payment: "فودافون كاش",
+      txRef: "",
       orderCode: "ORD-" + Math.floor(1000 + Math.random() * 9000)
     };
 
@@ -125,7 +142,12 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return { ...initialState };
-        return { ...initialState, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        return {
+          ...initialState,
+          ...parsed,
+          conditions: Array.isArray(parsed.conditions) ? parsed.conditions : []
+        };
       } catch (e) {
         return { ...initialState };
       }
@@ -133,6 +155,8 @@
 
     const state = loadState();
     let errorText = "";
+    let loadingPct = state.planReady ? 100 : 0;
+    let loadingTimer = null;
 
     function saveState() {
       try {
@@ -177,6 +201,39 @@
       render();
     }
 
+    function toggleCondition(item) {
+      if (item === "لا يوجد") {
+        state.conditions = state.conditions.includes("لا يوجد") ? [] : ["لا يوجد"];
+      } else {
+        state.conditions = state.conditions.filter(function(c) { return c !== "لا يوجد"; });
+        const idx = state.conditions.indexOf(item);
+        if (idx >= 0) state.conditions.splice(idx, 1);
+        else state.conditions.push(item);
+      }
+      errorText = "";
+      saveState();
+      render();
+    }
+
+    function startPlanBuild() {
+      if (loadingTimer) return;
+      state.planReady = false;
+      loadingPct = 15;
+      errorText = "";
+      render();
+      loadingTimer = setInterval(function() {
+        loadingPct += 17;
+        if (loadingPct >= 100) {
+          loadingPct = 100;
+          clearInterval(loadingTimer);
+          loadingTimer = null;
+          state.planReady = true;
+          saveState();
+        }
+        render();
+      }, 220);
+    }
+
     function validateForward() {
       if (state.step === 1 && !state.name.trim()) return "اكتب اسمك الأول.";
       if (state.step === 2 && !state.gender) return "اختر النوع.";
@@ -188,6 +245,10 @@
       }
       if (state.step === 5 && !state.goal) return "اختر هدفك.";
       if (state.step === 6 && !state.activity) return "اختر مستوى نشاطك اليومي.";
+      if (state.step === 7) {
+        if (!state.diet) return "اختر نوع الحمية.";
+        if (!state.conditions.length) return "اختر حالة صحية أو اختر لا يوجد.";
+      }
       return "";
     }
 
@@ -201,7 +262,8 @@
       } else {
         errorText = "";
       }
-      state.step = Math.min(7, Math.max(1, state.step + delta));
+      state.step = Math.min(TOTAL_STEPS, Math.max(1, state.step + delta));
+      if (state.step === 8 && !state.planReady) startPlanBuild();
       saveState();
       render();
     }
@@ -213,34 +275,47 @@
       }).join("") + "</div>";
     }
 
+    function renderConditions() {
+      const items = ["لا يوجد", "السكري", "ضغط الدم", "القولون العصبي", "حساسية ألبان أو جلوتين", "مشاكل الغدة"];
+      return '<div class="opts">' + items.map(function(item) {
+        const active = state.conditions.includes(item) ? " on" : "";
+        return '<button type="button" class="opt' + active + '" onclick="toggleCondition(\'' + item + '\')">' + item + '</button>';
+      }).join("") + "</div>";
+    }
+
     function buildWhatsAppLink() {
       const bmi = getBmi();
       const diffText = getTargetDiff();
+      const condText = state.conditions.length ? state.conditions.join("، ") : "لا يوجد";
       const lines = [
         "طلب اشتراك Be Fit",
         "كود الطلب: " + state.orderCode,
         "الاسم: " + state.name,
         "النوع: " + state.gender + " | العمر: " + state.age,
-        "الطول: " + state.height + " سم | الوزن الحالي: " + state.weight + " كجم",
-        "الوزن المستهدف: " + state.targetWeight + " كجم" + (diffText ? " (" + diffText + ")" : ""),
+        "الطول: " + state.height + " سم | الحالي: " + state.weight + " كجم | المستهدف: " + state.targetWeight + " كجم",
+        diffText ? "الفرق: " + diffText : "",
         bmi ? "BMI: " + bmi.val + " (" + bmi.label + ")" : "",
         "الهدف: " + state.goal,
         "النشاط: " + state.activity,
+        "نوع الحمية: " + state.diet,
+        "الأمراض: " + condText,
         "ملاحظات: " + (state.notes || "لا يوجد"),
-        "الدفع: " + state.payment + " (75 جنيه)"
+        "طريقة الدفع: " + state.payment + " (75 جنيه)",
+        "رقم العملية: " + (state.txRef || "لم يُكتب بعد")
       ].filter(Boolean);
       return "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
     }
 
     function render() {
       try {
-        document.getElementById("step-label").textContent = "الخطوة " + state.step + " من 7";
-        document.getElementById("prog").style.width = Math.round((state.step / 7) * 100) + "%";
+        document.getElementById("step-label").textContent = "الخطوة " + state.step + " من " + TOTAL_STEPS;
+        document.getElementById("prog").style.width = Math.round((state.step / TOTAL_STEPS) * 100) + "%";
         document.getElementById("prev").disabled = state.step === 1;
-        document.getElementById("next").style.display = state.step === 7 ? "none" : "block";
+        document.getElementById("next").style.display = state.step === TOTAL_STEPS ? "none" : "block";
 
         const bmi = getBmi();
         const diffText = getTargetDiff();
+        const condText = state.conditions.length ? state.conditions.join("، ") : "لا يوجد";
         let bodyHtml = "";
 
         if (state.step === 1) {
@@ -270,24 +345,42 @@
           bodyHtml = '<h2>الهدف</h2>' + renderOptions("goal", ["خسارة وزن", "تثبيت الوزن", "زيادة عضلات"]);
         } else if (state.step === 6) {
           bodyHtml = '<h2>مستوى النشاط اليومي</h2>' + renderOptions("activity", ["قليل", "متوسط", "عالي"]);
-        } else {
-          bodyHtml = '<h2>تأكيد الطلب — 75 جنيه</h2>' +
-            '<div class="box">' +
-            'كود: <strong>' + escapeHtml(state.orderCode) + '</strong><br>' +
-            'الاسم: ' + escapeHtml(state.name) + '<br>' +
-            'الطول: ' + escapeHtml(state.height) + ' سم | الحالي: ' + escapeHtml(state.weight) + ' كجم | المستهدف: ' + escapeHtml(state.targetWeight) + ' كجم<br>' +
-            (bmi ? 'BMI: ' + bmi.val + ' (' + bmi.label + ')<br>' : '') +
-            'الهدف: ' + escapeHtml(state.goal) + ' | النشاط: ' + escapeHtml(state.activity) + '<br>' +
-            'ملاحظات: ' + escapeHtml(state.notes || "لا يوجد") + '<br>' +
-            '<span style="color:#86efac">' + escapeHtml(PAY_INFO) + '</span></div>' +
+        } else if (state.step === 7) {
+          bodyHtml = '<h2>نوع الحمية والأمراض</h2>' +
+            '<label>اختر نوع الحمية</label>' +
+            renderOptions("diet", ["نظام متوازن", "عالي البروتين", "منخفض الكارب", "صيام متقطع"]) +
+            '<label>هل تعاني من أي أمراض؟ (يمكن اختيار أكثر من خيار)</label>' +
+            renderConditions() +
             '<label>ملاحظات إضافية (اختياري)</label>' +
-            '<textarea rows="3" placeholder="أي حساسية أو أكل لا تفضله..." oninput="state.notes=this.value;saveState();">' + escapeHtml(state.notes) + '</textarea>' +
-            '<label>طريقة الدفع</label>' +
-            '<select onchange="setField(\'payment\', this.value)">' +
-            '<option value="فودافون كاش"' + (state.payment === "فودافون كاش" ? " selected" : "") + '>فودافون كاش</option>' +
-            '<option value="إنستا باي"' + (state.payment === "إنستا باي" ? " selected" : "") + '>إنستا باي</option>' +
-            '</select>' +
-            '<a class="wa" target="_blank" rel="noopener" href="' + buildWhatsAppLink() + '">إرسال على واتساب</a>';
+            '<textarea rows="2" placeholder="أي أكل لا تفضله..." oninput="state.notes=this.value;saveState();">' + escapeHtml(state.notes) + '</textarea>';
+        } else {
+          const lockSection = !state.planReady
+            ? '<div class="lock-box">' +
+                '<div class="lock-ico">🔒</div>' +
+                '<strong>جاري تجهيز خطتك الغذائية...</strong>' +
+                '<div class="loader-track"><div class="loader-fill" style="width:' + loadingPct + '%"></div></div>' +
+                '<p style="margin:0">' + loadingPct + '% — يتم تحليل بياناتك وحساب السعرات</p>' +
+              '</div>'
+            : '<div class="box">' +
+                '🔓 <strong>الخطة جاهزة — 75 جنيه</strong><br>' +
+                'كود الطلب: <strong>' + escapeHtml(state.orderCode) + '</strong><br>' +
+                'الاسم: ' + escapeHtml(state.name) + ' | ' + escapeHtml(state.gender) + ' | ' + escapeHtml(state.age) + ' سنة<br>' +
+                'الطول: ' + escapeHtml(state.height) + ' سم | الحالي: ' + escapeHtml(state.weight) + ' كجم | المستهدف: ' + escapeHtml(state.targetWeight) + ' كجم<br>' +
+                (bmi ? 'BMI: ' + bmi.val + ' (' + bmi.label + ')<br>' : '') +
+                'الهدف: ' + escapeHtml(state.goal) + ' | النشاط: ' + escapeHtml(state.activity) + '<br>' +
+                'الحمية: ' + escapeHtml(state.diet) + ' | الأمراض: ' + escapeHtml(condText) + '<br>' +
+                '<span style="color:#86efac">' + escapeHtml(PAY_INFO) + '</span>' +
+              '</div>' +
+              '<label>اختر طريقة الدفع</label>' +
+              '<div class="pay-grid">' +
+                '<button type="button" class="opt' + (state.payment === "فودافون كاش" ? " on" : "") + '" onclick="setField(\'payment\', \'فودافون كاش\')">فودافون كاش</button>' +
+                '<button type="button" class="opt' + (state.payment === "إنستا باي" ? " on" : "") + '" onclick="setField(\'payment\', \'إنستا باي\')">إنستا باي</button>' +
+              '</div>' +
+              '<label>رقم العملية / مرجع التحويل</label>' +
+              '<input type="text" placeholder="اكتب رقم العملية بعد التحويل" value="' + escapeHtml(state.txRef) + '" oninput="state.txRef=this.value;saveState();">' +
+              '<a class="wa" target="_blank" rel="noopener" href="' + buildWhatsAppLink() + '">إرسال الطلب ورقم العملية على واتساب</a>';
+
+          bodyHtml = '<h2>تأكيد الطلب والدفع</h2>' + lockSection;
         }
 
         document.getElementById("view").innerHTML = bodyHtml + '<div class="err">' + escapeHtml(errorText) + '</div>';
@@ -296,6 +389,7 @@
       }
     }
 
+    if (state.step === 8 && !state.planReady) startPlanBuild();
     render();
   </script>
 </body>
