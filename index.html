@@ -36,7 +36,7 @@
     .top { display: flex; justify-content: space-between; align-items: center; }
     .step-tag { color: var(--accent); font-size: 13px; font-weight: 700; }
     .bar { height: 8px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; margin-top: 10px; }
-    .bar > i { display: block; height: 100%; width: 11.1%; background: var(--accent); transition: width 0.25s ease; }
+    .bar > i { display: block; height: 100%; width: 10%; background: var(--accent); transition: width 0.25s ease; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     h1, h2 { margin: 4px 0 8px; font-size: 21px; }
     p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
@@ -102,7 +102,7 @@
     <div>
       <div class="top">
         <strong>Be Fit</strong>
-        <span class="step-tag" id="step-label">الخطوة 1 من 9</span>
+        <span class="step-tag" id="step-label">الخطوة 1 من 10</span>
       </div>
       <div class="bar"><i id="prog"></i></div>
     </div>
@@ -115,15 +115,17 @@
 
   <script>
     const WA_NUMBER = "201069067905";
-    const PAY_INFO = "فودافون كاش / إنستا باي: 01069067905";
-    const STORAGE_KEY = "befit_state_v5";
-    const TOTAL_STEPS = 9;
+    const PAY_INFO = "فودافون كاش / إنستا باي (رقم صاحب الموقع): 01069067905";
+    const STORAGE_KEY = "befit_state_v6";
+    const TOTAL_STEPS = 10;
 
     const initialState = {
       step: 1,
       name: "",
       gender: "",
       age: "",
+      phone: "",
+      email: "",
       height: "",
       weight: "",
       targetWeight: "",
@@ -194,6 +196,25 @@
       return "الوزن الحالي يساوي الوزن المستهدف";
     }
 
+    function buildMetricsBoxHtml() {
+      const bmi = getBmi();
+      const diffText = getTargetDiff();
+      if (!bmi && !diffText) return "";
+      return (bmi ? 'BMI: <strong>' + bmi.val + '</strong> (' + bmi.label + ')<br>' : '') +
+        (diffText ? 'الفرق للهدف: <strong>' + escapeHtml(diffText) + '</strong>' : '');
+    }
+
+    function onMetricInput(key, value) {
+      state[key] = value;
+      errorText = "";
+      saveState();
+      const box = document.getElementById("metrics-box");
+      if (!box) return;
+      const html = buildMetricsBoxHtml();
+      box.style.display = html ? "block" : "none";
+      box.innerHTML = html;
+    }
+
     function setField(key, value) {
       state[key] = value;
       errorText = "";
@@ -239,14 +260,19 @@
       if (state.step === 2 && !state.gender) return "اختر النوع.";
       if (state.step === 3 && (Number(state.age) < 12 || Number(state.age) > 90)) return "اكتب عمراً بين 12 و90.";
       if (state.step === 4) {
+        const phoneDigits = state.phone.replace(/\D/g, "");
+        if (phoneDigits.length < 8) return "اكتب رقم موبايل صحيح.";
+        if (!state.email.trim() || state.email.indexOf("@") < 1) return "اكتب بريد إلكتروني صحيح.";
+      }
+      if (state.step === 5) {
         if (!getBmi()) return "اكتب الطول والوزن الحالي بشكل صحيح.";
         const tgt = Number(state.targetWeight);
         if (!tgt || tgt < 35 || tgt > 250) return "اكتب الوزن المستهدف بشكل صحيح.";
       }
-      if (state.step === 5 && !state.goal) return "اختر هدفك.";
-      if (state.step === 6 && !state.activity) return "اختر مستوى نشاطك اليومي.";
-      if (state.step === 7 && !state.diet) return "اختر نوع الحمية.";
-      if (state.step === 8 && !state.conditions.length) return "اختر حالة صحية أو اختر لا يوجد.";
+      if (state.step === 6 && !state.goal) return "اختر هدفك.";
+      if (state.step === 7 && !state.activity) return "اختر مستوى نشاطك اليومي.";
+      if (state.step === 8 && !state.diet) return "اختر نوع الحمية.";
+      if (state.step === 9 && !state.conditions.length) return "اختر حالة صحية أو اختر لا يوجد.";
       return "";
     }
 
@@ -289,6 +315,8 @@
         "طلب اشتراك Be Fit",
         "كود الطلب: " + state.orderCode,
         "الاسم: " + state.name,
+        "موبايل العميل: " + state.phone,
+        "إيميل العميل: " + state.email,
         "النوع: " + state.gender + " | العمر: " + state.age,
         "الطول: " + state.height + " سم | الحالي: " + state.weight + " كجم | المستهدف: " + state.targetWeight + " كجم",
         diffText ? "الفرق: " + diffText : "",
@@ -312,8 +340,8 @@
         document.getElementById("next").style.display = state.step === TOTAL_STEPS ? "none" : "block";
 
         const bmi = getBmi();
-        const diffText = getTargetDiff();
         const condText = state.conditions.length ? state.conditions.join("، ") : "لا يوجد";
+        const metricsHtml = buildMetricsBoxHtml();
         let bodyHtml = "";
 
         if (state.step === 1) {
@@ -326,27 +354,28 @@
           bodyHtml = '<h2>العمر</h2>' +
             '<input type="number" inputmode="numeric" placeholder="مثال: 26" value="' + escapeHtml(state.age) + '" oninput="state.age=this.value;saveState();">';
         } else if (state.step === 4) {
+          bodyHtml = '<h2>بيانات التواصل</h2>' +
+            '<label>رقم الموبايل</label>' +
+            '<input type="tel" inputmode="tel" placeholder="مثال: 01012345678" value="' + escapeHtml(state.phone) + '" oninput="state.phone=this.value;saveState();">' +
+            '<label>البريد الإلكتروني</label>' +
+            '<input type="email" inputmode="email" placeholder="example@mail.com" value="' + escapeHtml(state.email) + '" oninput="state.email=this.value;saveState();">';
+        } else if (state.step === 5) {
           bodyHtml = '<h2>الطول والوزن</h2>' +
             '<label>الطول (سم)</label>' +
-            '<input type="number" inputmode="numeric" placeholder="مثال: 175" value="' + escapeHtml(state.height) + '" oninput="state.height=this.value;saveState();render();">' +
+            '<input type="number" inputmode="numeric" placeholder="مثال: 175" value="' + escapeHtml(state.height) + '" oninput="onMetricInput(\'height\', this.value);">' +
             '<label>الوزن الحالي (كجم)</label>' +
-            '<input type="number" inputmode="numeric" placeholder="مثال: 92" value="' + escapeHtml(state.weight) + '" oninput="state.weight=this.value;saveState();render();">' +
+            '<input type="number" inputmode="numeric" placeholder="مثال: 92" value="' + escapeHtml(state.weight) + '" oninput="onMetricInput(\'weight\', this.value);">' +
             '<label>الوزن المستهدف (كجم)</label>' +
-            '<input type="number" inputmode="numeric" placeholder="مثال: 78" value="' + escapeHtml(state.targetWeight) + '" oninput="state.targetWeight=this.value;saveState();render();">' +
-            (bmi || diffText
-              ? '<div class="box">' +
-                  (bmi ? 'BMI: <strong>' + bmi.val + '</strong> (' + bmi.label + ')<br>' : '') +
-                  (diffText ? 'الفرق للهدف: <strong>' + escapeHtml(diffText) + '</strong>' : '') +
-                '</div>'
-              : '');
-        } else if (state.step === 5) {
-          bodyHtml = '<h2>الهدف</h2>' + renderOptions("goal", ["خسارة وزن", "تثبيت الوزن", "زيادة عضلات"]);
+            '<input type="number" inputmode="numeric" placeholder="مثال: 78" value="' + escapeHtml(state.targetWeight) + '" oninput="onMetricInput(\'targetWeight\', this.value);">' +
+            '<div class="box" id="metrics-box" style="display:' + (metricsHtml ? "block" : "none") + '">' + metricsHtml + '</div>';
         } else if (state.step === 6) {
-          bodyHtml = '<h2>مستوى النشاط اليومي</h2>' + renderOptions("activity", ["قليل", "متوسط", "عالي"]);
+          bodyHtml = '<h2>الهدف</h2>' + renderOptions("goal", ["خسارة وزن", "تثبيت الوزن", "زيادة عضلات"]);
         } else if (state.step === 7) {
+          bodyHtml = '<h2>مستوى النشاط اليومي</h2>' + renderOptions("activity", ["قليل", "متوسط", "عالي"]);
+        } else if (state.step === 8) {
           bodyHtml = '<h2>نوع الحمية</h2>' +
             renderOptions("diet", ["نظام متوازن", "عالي البروتين", "منخفض الكارب", "صيام متقطع"]);
-        } else if (state.step === 8) {
+        } else if (state.step === 9) {
           bodyHtml = '<h2>هل تعاني من أي أمراض؟</h2>' +
             '<p>يمكنك اختيار أكثر من خيار أو اختيار "لا يوجد".</p>' +
             renderConditions() +
@@ -364,6 +393,7 @@
                 '🔓 <strong>الخطة جاهزة — 75 جنيه</strong><br>' +
                 'كود الطلب: <strong>' + escapeHtml(state.orderCode) + '</strong><br>' +
                 'الاسم: ' + escapeHtml(state.name) + ' | ' + escapeHtml(state.gender) + ' | ' + escapeHtml(state.age) + ' سنة<br>' +
+                'موبايل: ' + escapeHtml(state.phone) + ' | إيميل: ' + escapeHtml(state.email) + '<br>' +
                 'الطول: ' + escapeHtml(state.height) + ' سم | الحالي: ' + escapeHtml(state.weight) + ' كجم | المستهدف: ' + escapeHtml(state.targetWeight) + ' كجم<br>' +
                 (bmi ? 'BMI: ' + bmi.val + ' (' + bmi.label + ')<br>' : '') +
                 'الهدف: ' + escapeHtml(state.goal) + ' | النشاط: ' + escapeHtml(state.activity) + '<br>' +
