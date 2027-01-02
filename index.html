@@ -36,7 +36,7 @@
     .top { display: flex; justify-content: space-between; align-items: center; }
     .step-tag { color: var(--accent); font-size: 13px; font-weight: 700; }
     .bar { height: 8px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; margin-top: 10px; }
-    .bar > i { display: block; height: 100%; width: 12.5%; background: var(--accent); transition: width 0.25s ease; }
+    .bar > i { display: block; height: 100%; width: 11.1%; background: var(--accent); transition: width 0.25s ease; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     h1, h2 { margin: 4px 0 8px; font-size: 21px; }
     p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
@@ -102,7 +102,7 @@
     <div>
       <div class="top">
         <strong>Be Fit</strong>
-        <span class="step-tag" id="step-label">الخطوة 1 من 8</span>
+        <span class="step-tag" id="step-label">الخطوة 1 من 9</span>
       </div>
       <div class="bar"><i id="prog"></i></div>
     </div>
@@ -116,8 +116,8 @@
   <script>
     const WA_NUMBER = "201069067905";
     const PAY_INFO = "فودافون كاش / إنستا باي: 01069067905";
-    const STORAGE_KEY = "befit_state_v4";
-    const TOTAL_STEPS = 8;
+    const STORAGE_KEY = "befit_state_v5";
+    const TOTAL_STEPS = 9;
 
     const initialState = {
       step: 1,
@@ -245,10 +245,8 @@
       }
       if (state.step === 5 && !state.goal) return "اختر هدفك.";
       if (state.step === 6 && !state.activity) return "اختر مستوى نشاطك اليومي.";
-      if (state.step === 7) {
-        if (!state.diet) return "اختر نوع الحمية.";
-        if (!state.conditions.length) return "اختر حالة صحية أو اختر لا يوجد.";
-      }
+      if (state.step === 7 && !state.diet) return "اختر نوع الحمية.";
+      if (state.step === 8 && !state.conditions.length) return "اختر حالة صحية أو اختر لا يوجد.";
       return "";
     }
 
@@ -263,7 +261,7 @@
         errorText = "";
       }
       state.step = Math.min(TOTAL_STEPS, Math.max(1, state.step + delta));
-      if (state.step === 8 && !state.planReady) startPlanBuild();
+      if (state.step === TOTAL_STEPS && !state.planReady) startPlanBuild();
       saveState();
       render();
     }
@@ -346,10 +344,11 @@
         } else if (state.step === 6) {
           bodyHtml = '<h2>مستوى النشاط اليومي</h2>' + renderOptions("activity", ["قليل", "متوسط", "عالي"]);
         } else if (state.step === 7) {
-          bodyHtml = '<h2>نوع الحمية والأمراض</h2>' +
-            '<label>اختر نوع الحمية</label>' +
-            renderOptions("diet", ["نظام متوازن", "عالي البروتين", "منخفض الكارب", "صيام متقطع"]) +
-            '<label>هل تعاني من أي أمراض؟ (يمكن اختيار أكثر من خيار)</label>' +
+          bodyHtml = '<h2>نوع الحمية</h2>' +
+            renderOptions("diet", ["نظام متوازن", "عالي البروتين", "منخفض الكارب", "صيام متقطع"]);
+        } else if (state.step === 8) {
+          bodyHtml = '<h2>هل تعاني من أي أمراض؟</h2>' +
+            '<p>يمكنك اختيار أكثر من خيار أو اختيار "لا يوجد".</p>' +
             renderConditions() +
             '<label>ملاحظات إضافية (اختياري)</label>' +
             '<textarea rows="2" placeholder="أي أكل لا تفضله..." oninput="state.notes=this.value;saveState();">' + escapeHtml(state.notes) + '</textarea>';
@@ -389,7 +388,7 @@
       }
     }
 
-    if (state.step === 8 && !state.planReady) startPlanBuild();
+    if (state.step === TOTAL_STEPS && !state.planReady) startPlanBuild();
     render();
   </script>
 </body>
